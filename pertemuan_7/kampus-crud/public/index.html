@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Mahasiswa</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #1d4ed8;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin: 0 0 20px; font-size: 1.6rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    h2 { margin: 0 0 14px; font-size: 1.1rem; }
+    form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+    input {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    input:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .form-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+    button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+    }
+    button.secondary { background: #6b7280; }
+    button.edit { background: var(--warning); padding: 6px 10px; }
+    button.delete { background: var(--danger); padding: 6px 10px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .counter { font-size: 0.85rem; color: var(--muted); margin: 0 0 8px; }
+    #searchInput { width: 100%; max-width: 320px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f3f4f6; }
+    td.actions { display: flex; gap: 6px; }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+    @media (max-width: 600px) { form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Data Mahasiswa</h1>
+
+    <div class="card">
+      <h2 id="formTitle">Tambah Mahasiswa</h2>
+      <form id="mahasiswaForm">
+        <label>NIM
+          <input type="text" id="nim" required maxlength="20">
+        </label>
+        <label>Nama
+          <input type="text" id="nama" required maxlength="100">
+        </label>
+        <label>Jurusan
+          <input type="text" id="jurusan" required maxlength="50">
+        </label>
+        <label>Email
+          <input type="email" id="email" required maxlength="100">
+        </label>
+        <div class="form-actions">
+          <button type="submit" id="submitBtn">Simpan</button>
+          <button type="button" id="cancelBtn" class="secondary" hidden>Batal</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Daftar Mahasiswa</h2>
+        <!-- FITUR 1: Kolom pencarian real-time -->
+        <input type="text" id="searchInput" placeholder="Cari NIM, nama, jurusan, atau email...">
+      </div>
+
+      <!-- FITUR 3: Counter total mahasiswa -->
+      <p class="counter" id="counter">Total Mahasiswa Terdaftar: 0 Orang</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>NIM</th>
+              <th>Nama</th>
+              <th>Jurusan</th>
+              <th>Email</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api/mahasiswa';
+
+    let listMahasiswa = [];
+    let editId = null;
+
+    const form = document.getElementById('mahasiswaForm');
+    const nimInput = document.getElementById('nim');
+    const namaInput = document.getElementById('nama');
+    const jurusanInput = document.getElementById('jurusan');
+    const emailInput = document.getElementById('email');
+    const searchInput = document.getElementById('searchInput');
+    const tableBody = document.getElementById('tableBody');
+    const counter = document.getElementById('counter');
+    const formTitle = document.getElementById('formTitle');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+
+    // Mencegah karakter HTML dari data dieksekusi sebagai kode
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // FITUR 3: perbarui teks counter
+    function updateCounter() {
+      counter.textContent = `Total Mahasiswa Terdaftar: ${listMahasiswa.length} Orang`;
+    }
+
+    // Tampilkan data ke tabel
+    function renderTable(data) {
+      if (data.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="5" class="empty">Data tidak ditemukan.</td></tr>';
+        return;
+      }
+      tableBody.innerHTML = data.map(m => `
+        <tr>
+          <td>${escapeHtml(m.nim)}</td>
+          <td>${escapeHtml(m.nama)}</td>
+          <td>${escapeHtml(m.jurusan)}</td>
+          <td>${escapeHtml(m.email)}</td>
+          <td class="actions">
+            <button class="edit" onclick="startEdit(${m.id})">Ubah</button>
+            <button class="delete" onclick="deleteMahasiswa(${m.id})">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // FITUR 1: terapkan filter pencarian pada listMahasiswa
+    function applySearch() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const hasil = listMahasiswa.filter(m =>
+        m.nim.toLowerCase().includes(keyword) ||
+        m.nama.toLowerCase().includes(keyword) ||
+        m.jurusan.toLowerCase().includes(keyword) ||
+        m.email.toLowerCase().includes(keyword)
+      );
+      renderTable(hasil);
+    }
+
+    // Ambil data dari backend
+    async function loadMahasiswa() {
+      try {
+        const res = await fetch(API_URL);
+        listMahasiswa = await res.json();
+        updateCounter();
+        applySearch();
+      } catch (err) {
+        alert('Gagal memuat data dari server.');
+      }
+    }
+
+    function resetForm() {
+      form.reset();
+      editId = null;
+      formTitle.textContent = 'Tambah Mahasiswa';
+      submitBtn.textContent = 'Simpan';
+      cancelBtn.hidden = true;
+    }
+
+    // FITUR 1: event listener 'input' pada kolom pencarian
+    searchInput.addEventListener('input', applySearch);
+
+    // Submit form (tambah / ubah)
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const data = {
+        nim: nimInput.value.trim(),
+        nama: namaInput.value.trim(),
+        jurusan: jurusanInput.value.trim(),
+        email: emailInput.value.trim(),
+      };
+
+      // FITUR 2: validasi NIM duplikat dengan .some()
+      // Saat mode ubah, data milik dirinya sendiri tidak dihitung sebagai duplikat
+      const nimSudahAda = listMahasiswa.some(m => m.nim === data.nim && m.id !== editId);
+      if (nimSudahAda) {
+        alert('NIM sudah terdaftar!');
+        return; // batalkan submit, tidak ada fetch ke backend
+      }
+
+      try {
+        const isEdit = editId !== null;
+        const res = await fetch(isEdit ? `${API_URL}/${editId}` : API_URL, {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          alert(err.message || 'Terjadi kesalahan.');
+          return;
+        }
+
+        resetForm();
+        await loadMahasiswa(); // counter ikut diperbarui di sini
+      } catch (err) {
+        alert('Gagal menyimpan data.');
+      }
+    });
+
+    // Isi form dengan data yang akan diubah
+    function startEdit(id) {
+      const m = listMahasiswa.find(item => item.id === id);
+      if (!m) return;
+      editId = m.id;
+      nimInput.value = m.nim;
+      namaInput.value = m.nama;
+      jurusanInput.value = m.jurusan;
+      emailInput.value = m.email;
+      formTitle.textContent = 'Ubah Mahasiswa';
+      submitBtn.textContent = 'Simpan Perubahan';
+      cancelBtn.hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    cancelBtn.addEventListener('click', resetForm);
+
+    // Hapus data
+    async function deleteMahasiswa(id) {
+      if (!confirm('Yakin ingin menghapus data ini?')) return;
+      try {
+        await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        if (editId === id) resetForm();
+        await loadMahasiswa(); // counter ikut diperbarui di sini
+      } catch (err) {
+        alert('Gagal menghapus data.');
+      }
+    }
+
+    loadMahasiswa();
+  </script>
+</body>
+</html>
