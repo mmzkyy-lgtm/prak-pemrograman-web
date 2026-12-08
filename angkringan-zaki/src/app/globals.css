@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+:root {
+  --background: #1b1510;        /* arang */
+  --foreground: #f3e9d8;        /* kertas nasi */
+  --card: #251d15;
+  --card-foreground: #f3e9d8;
+  --muted-foreground: #b8a98f;
+  --primary: #f2b134;           /* lampu teplok */
+  --primary-foreground: #1b1510;
+  --accent: #33281c;
+  --accent-foreground: #f3e9d8;
+  --input: #4a3a29;
+  --border: #3a2d20;
+  --leaf: #7aa05c;              /* daun pisang */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-leaf: var(--leaf);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-heading), Georgia, serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+* { border-color: var(--border); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
